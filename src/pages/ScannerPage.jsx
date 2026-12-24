@@ -4,7 +4,7 @@ import { commitCheckIn, lookupCheckIn, undoCheckIn } from '../api/checkin'
 import { errorCodeOf, isNetworkError } from '../api/client'
 import { messageForErrorCode, titleForErrorCode } from '../lib/checkInErrors'
 import { classifyScannedText } from '../lib/identifier'
-import { formatClockTime } from '../lib/format'
+import { formatClockTime, formatEventDate } from '../lib/format'
 import { useEventStore } from '../store/eventStore'
 import ScannerCamera from '../components/ScannerCamera'
 import HolderCard from '../components/HolderCard'
@@ -19,6 +19,10 @@ const initialState = {
   items: [],
   checkedInAt: null,
   status: null,
+  // A trip with several dates (DEPARTURES.md, decision 5): the date this
+  // ticket is for, and whether it is being shown on a different day.
+  departure: null,
+  wrongDay: false,
   errorCode: null,
   errorEventName: null,
   undoing: false,
@@ -38,6 +42,8 @@ function reducer(state, action) {
         items: action.data.items ?? [],
         checkedInAt: action.data.checkedInAt,
         status: action.data.status,
+        departure: action.data.departure ?? null,
+        wrongDay: Boolean(action.data.wrongDay),
       }
     case 'LOOKUP_ERROR':
       return { ...state, phase: 'error', errorCode: action.code, errorEventName: action.eventName }
@@ -51,6 +57,8 @@ function reducer(state, action) {
         admitsCount: action.data.admitsCount,
         items: action.data.items ?? state.items,
         checkedInAt: action.data.checkedInAt,
+        departure: action.data.departure ?? state.departure,
+        wrongDay: Boolean(action.data.wrongDay ?? state.wrongDay),
       }
     case 'COMMIT_ALREADY':
       // Raced: someone else checked this ticket in between our lookup and
@@ -249,6 +257,8 @@ export default function ScannerPage() {
                 items={state.items}
                 status={state.status}
                 checkedInAt={state.checkedInAt}
+                departure={state.departure}
+                wrongDay={state.wrongDay}
                 onCheckIn={handleCheckIn}
                 committing={state.phase === 'committing'}
               />
@@ -268,7 +278,16 @@ export default function ScannerPage() {
             title="ADMITTED"
             subtitle={`Admits ${state.admitsCount} ${state.admitsCount === 1 ? 'person' : 'people'}${
               state.items.length > 1 ? ` (${state.items.map((i) => `${i.quantity}× ${i.categoryName}`).join(' · ')})` : ''
-            } · ${state.attendee.firstName} ${state.attendee.lastName}`}
+            } · ${state.attendee.firstName} ${state.attendee.lastName}${
+              state.departure ? ` · ${formatEventDate(state.departure.startsAt)}` : ''
+            }`}
+            children={
+              state.wrongDay ? (
+                <p className="rounded-xl bg-white/20 px-4 py-3 text-center text-sm font-semibold text-white">
+                  Admitted on a different day than the ticket’s departure.
+                </p>
+              ) : null
+            }
             actions={
               <>
                 {state.undoError && (

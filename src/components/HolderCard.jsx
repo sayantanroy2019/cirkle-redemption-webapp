@@ -1,9 +1,41 @@
 import Avatar from './Avatar'
-import { formatClockTime } from '../lib/format'
+import { formatClockTime, formatEventDate } from '../lib/format'
 
-export default function HolderCard({ attendee, admitsCount, items = [], status, checkedInAt, onCheckIn, committing }) {
+/**
+ * `departure` — the date this ticket is for, on a trip with several
+ * (DEPARTURES.md, decision 5). `wrongDay` — it is being shown on a different
+ * day: warn in red, and let the organizer admit anyway.
+ */
+export default function HolderCard({
+  attendee,
+  admitsCount,
+  items = [],
+  status,
+  checkedInAt,
+  departure = null,
+  wrongDay = false,
+  onCheckIn,
+  committing,
+}) {
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-6 text-center shadow-sm">
+    <div
+      className={`rounded-2xl border bg-white p-6 text-center shadow-sm ${
+        wrongDay ? 'border-refuse' : 'border-gray-200'
+      }`}
+    >
+      {wrongDay && departure && (
+        <div
+          role="alert"
+          className="mb-4 rounded-xl border border-refuse/30 bg-refuse-light px-4 py-3 text-left text-refuse-dark"
+        >
+          <p className="text-base font-bold">Wrong day</p>
+          <p className="mt-0.5 text-sm">
+            This ticket is for the departure on{' '}
+            <span className="font-semibold">{formatEventDate(departure.startsAt)}</span>, not today. You
+            can still admit them.
+          </p>
+        </div>
+      )}
       <div className="flex justify-center">
         <Avatar photoUrl={attendee.photoUrl} firstName={attendee.firstName} lastName={attendee.lastName} />
       </div>
@@ -12,6 +44,11 @@ export default function HolderCard({ attendee, admitsCount, items = [], status, 
         {attendee.firstName} {attendee.lastName}
       </h2>
       <p className="mt-0.5 text-sm text-gray-500">Age {attendee.age}</p>
+      {departure && (
+        <p className={`mt-1 text-sm ${wrongDay ? 'font-semibold text-refuse-dark' : 'text-gray-700'}`}>
+          Departure {formatEventDate(departure.startsAt)}
+        </p>
+      )}
 
       <div className="mt-4 inline-flex items-center rounded-full bg-brand-light px-4 py-1.5 text-sm font-semibold text-brand-dark">
         Admits {admitsCount} {admitsCount === 1 ? 'person' : 'people'}
@@ -36,9 +73,11 @@ export default function HolderCard({ attendee, admitsCount, items = [], status, 
           <button
             onClick={onCheckIn}
             disabled={committing}
-            className="flex w-full items-center justify-center rounded-xl bg-admit px-4 py-4 text-lg font-semibold text-white transition-colors hover:bg-admit-dark disabled:cursor-not-allowed disabled:opacity-70"
+            className={`flex w-full items-center justify-center rounded-xl px-4 py-4 text-lg font-semibold text-white transition-colors ${
+              wrongDay ? 'bg-refuse hover:bg-refuse-dark' : 'bg-admit hover:bg-admit-dark'
+            } disabled:cursor-not-allowed disabled:opacity-70`}
           >
-            {committing ? 'Checking in…' : 'Check in'}
+            {committing ? 'Checking in…' : wrongDay ? 'Admit anyway' : 'Check in'}
           </button>
         ) : (
           <div className="rounded-xl bg-already-light px-4 py-4 text-already-dark">
